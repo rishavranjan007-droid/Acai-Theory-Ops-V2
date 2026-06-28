@@ -1,0 +1,46 @@
+{
+  "summary": "v3 (Açaí Theory) major-refactor verified end-to-end. Backend: 14/16 pytest pass on new /app/backend/tests/test_qsr_v3.py (88%). New endpoints all working: /manager/dashboard (new keys checklists_passed/_total/checklist_completion_pct, no 'blocks'), /manager/store-detail/{id}, /manager/analytics/checklist (7-day series), /manager/analytics/checklist-day, /manager/tasks (HH:MM start/end with cross-midnight + 422 on '25:00'), /stores/{id}/delete (PIN-gated, cascades checklists+tasks+users.store_ids), /manager/staff with designation validation, /owner/managers RBAC (manager→403), /manager/wipe-test-data, and is_test=True bypass on /staff/tasks/complete. Owner seed +919999900000/9999 logs in OK and returns role=owner, store_ids=[]. Two FAILURES — both rooted in the same seed-migration bug: legacy v2 staff users (Arun=+919999900002, Priya=+919999900003) are missing the new 'designation' field and the legacy v2 manager (Rajesh=+919999900001) has store_ids=[] in the DB. The new v3 seed block is gated by `db.users.count_documents({role:'staff'}) == 0`, so it never runs against an existing v2 DB → legacy users never get backfilled. Frontend: All targeted Açaí flows green on 390x844 — sign-in test-owner-fill works and routes owner to /, manager dashboard renders purple/pink palette with OVERALL TASK COMPLETION card + 6 store cards each showing TASK% + CHECKLISTS metric boxes (testID store-card-*), manage-managers-btn visible only for owner. Tapping a store-card navigates to /store-detail?store_id=… with 4 cl-row-* rows showing IN PROGRESS / completion / Last Interaction. /manage-managers form has all 4 testIDs (mgr-name/-phone/-pin/-submit). Manager STAFF tab (/employees) renders STAFF LEDGER form with staff-name/-phone/-pin/-des-store-partner/-des-store-manager/-submit. CREATE tab (/tasks) renders TimePicker dropdowns (task-start-time-hh/-mm/-ap and task-end-time-* for end). Analytics tab loads with an-apply present. /manage-stores shows 6 stores each with red store-delete-store-* trash; tapping opens PasswordConfirmModal correctly. Staff TEST MODE toggle (testID=test-mode-toggle): toggling ON changes banner to 'TEST MODE · GEOFENCE BYPASSED' (orange/warning) and tasks switch from LOCKED to OVERDUE (tappable), confirming geofence+photo bypass on the UI. Pre-existing benign warnings: expo-notifications web warning and 'props.pointerEvents is deprecated' (RN web).",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/auth/login (legacy staff)", "issue": "Login for +919999900002 returns designation=null instead of 'Store Partner'. Root cause: seed_data() v3 staff-seed block is gated by `count_documents({role:'staff'}) == 0` (server.py:231), so legacy v2 staff users never receive the new `designation` field. The migration loop at server.py:189-213 only migrates store_id→store_ids, title_hi→title_local, start_hour→start_time, and is_test backfill — there is NO backfill for designation or user name updates. Test-credentials file documents Arun=Store Partner and Priya=Store Manager but DB still holds the v2 names 'Arun Staff'/'Priya Staff'.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/auth/login (legacy manager)", "issue": "Rajesh manager (+919999900001) returns store_ids=[] in DB because v3 seed block was skipped (gated by staff count==0). Spec/seed code intends store_ids=['store-indiranagar','store-jpnagar']. Functionally the manager dashboard still shows all stores (it ignores user.store_ids), but the data is inconsistent with the seed source-of-truth. Same RCA as above."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": [
+      {"component": "expo-notifications (web)", "issue": "Benign warning '[expo-notifications] Listening to push token changes is not yet fully supported on web. Adding a listener will have no effect.' Mobile-only feature; no action needed."},
+      {"component": "props.pointerEvents deprecation", "issue": "Console warning 'props.pointerEvents is deprecated. Use style.pointerEvents' from RN-web. Likely emitted by a third-party RN component; non-blocking."}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_qsr_v3.py",
+    "/app/test_reports/pytest/v3_results.xml"
+  ],
+  "action_items": [
+    "FIX seed_data() in /app/backend/server.py: add a migration loop that backfills `designation` for existing staff users by phone (e.g. +919999900002 → 'Store Partner', +919999900003 → 'Store Manager'), updates their names to 'Arun Partner'/'Priya Manager', and sets Rajesh's store_ids to ['store-indiranagar','store-jpnagar']. Do this OUTSIDE the `if count==0` gate so it runs every startup until consistent.",
+    "Consider deleting the v3 seed gate entirely and replacing it with per-document upserts so seed state matches /app/memory/test_credentials.md across restarts and DB-state variations.",
+    "After fix, re-run pytest /app/backend/tests/test_qsr_v3.py and expect 16/16."
+  ],
+  "critical_code_review_comments": [
+    "server.py seed_data() gates the v3 staff-seed block on staff-count==0 (line 231). This prevents critical migrations (designation, names, manager.store_ids) from ever running once any v2 staff doc exists. Use idempotent upserts keyed on phone for ALL canonical seed users (owner+manager+2 staff) so the seed re-aligns the DB on every cold start.",
+    "server.py:198-204 — when migrating tasks.start_hour/end_hour, hard-codes minute=00 ('{:02d}:00'). Acceptable for one-time migration but means any legacy task that historically straddled hours like 06:30 will be quantised to 06:00. Worth flagging.",
+    "server.py:665 — analytics_checklist builds `completed_at: {$lte: end_date + 'T99'}`. The literal 'T99' string-sorts AFTER any ISO timestamp on that day, which works for ISO strings, but is a fragile hack — prefer end_date + 'T23:59:59.999Z' for clarity.",
+    "server.py:480-490 — geofence-bypass alert is correctly skipped when is_test=True; good. Verify that the manager-analytics day-detail UI clearly surfaces the 'TEST' tag (subTest style) — could not visually confirm in this run because rate-limited camera path on web.",
+    "/manage-stores still allows out-of-range lat (carried over from v2.1, not in scope). Pydantic ge/le constraint on StoreCreate would fix at the API level."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_qsr_v3.py (NEW — 16 pytest cases covering all v3 endpoints)",
+    "/app/test_reports/pytest/v3_results.xml (NEW — JUnit output)"
+  ],
+  "success_rate": {"backend": "87.5% (14/16) — 2 failures share a single root cause (seed migration gating)", "frontend": "100% — all targeted v3 testIDs and flows verified"},
+  "seed_data_creation": "Tests created TEST_v3_task and TEST_v3_cross_midnight tasks on cl-daily-store-indiranagar; TEST_v3_DELETE_ME store created+deleted via PIN flow; a TEST_v3_staff user with unique time-derived phone and a TEST_v3_mgr manager. All TEST_-prefixed and safe to ignore/purge. UI test session also left an extra 'shift_active' for Arun on store-indiranagar (use POST /api/staff/shifts/end if cleanup desired).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Backend v3 suite: /app/backend/tests/test_qsr_v3.py. Re-run: `pytest /app/backend/tests/test_qsr_v3.py -v --junitxml=/app/test_reports/pytest/v3_results.xml`. v2/stores_create suites are OUTDATED (use new field names) — ignore until migrated. EXPO_PUBLIC_BACKEND_URL is read from frontend/.env at test load. Mobile viewport 390x844 for UI. Key testIDs: sign-in: test-owner-fill, phone-input, pad-{0-9}, login-submit-button. Manager dashboard: store-card-*, manage-managers-btn, tab-staff, tab-create, tab-analytics. Manage stores: store-delete-store-*. PasswordConfirmModal: input[type=password] (no explicit testID found; consider adding pwd-confirm-input/-submit). Staff tasks: test-mode-toggle. Note: START SHIFT buttons on /select-store render as native-RN TouchableOpacity (no <button> role on web) — use page.get_by_text('START SHIFT').first.click(force=True). After fix, only the 2 failing TestAuth cases need rerun.",
+  "rca_of_issue": "Two backend failures (test_staff1_login_has_designation, test_manager_login) trace to a single root cause: server.py seed_data() v3 seed-block is gated by `if await db.users.count_documents({'role':'staff'}) == 0:` (line 231). Because legacy v2 users already exist in test_database, this block never executes, so the new fields (designation on staff; correctly populated store_ids on manager-1; updated names) are never written. The migration loop above the block backfills tasks and store_ids→list shape, but has NO entry that backfills user.designation or fixes manager-1.store_ids. Repro: drop db.users for staff/manager → restart backend → fields appear correctly. Mitigation: replace gate with idempotent upserts keyed on phone, OR add a one-time migration that updates {phone:'+919999900002'}→{$set:{designation:'Store Partner',name:'Arun Partner'}}, {phone:'+919999900003'}→{$set:{designation:'Store Manager',name:'Priya Manager'}}, {phone:'+919999900001'}→{$set:{store_ids:['store-indiranagar','store-jpnagar'],name:'Rajesh Manager'}}."
+}

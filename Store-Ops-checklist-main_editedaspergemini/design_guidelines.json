@@ -1,0 +1,179 @@
+{
+  "app_name": "QSR OpsTracker",
+  "personality": "5 Brutalist Mobile LIGHT",
+  "personality_one_liner": "A highly functional, industrial-grade utility interface designed for absolute operational clarity and error-free execution.",
+  "color": {
+    "surface": "#FFFFFF",
+    "onSurface": "#18181B",
+    "surfaceSecondary": "#F4F4F5",
+    "onSurfaceSecondary": "#27272A",
+    "surfaceTertiary": "#E4E4E7",
+    "onSurfaceTertiary": "#18181B",
+    "surfaceInverse": "#18181B",
+    "onSurfaceInverse": "#FAFAFA",
+    "brand": "#E65100",
+    "brandPrimary": "#E65100",
+    "onBrandPrimary": "#FFFFFF",
+    "brandSecondary": "#FF9800",
+    "onBrandSecondary": "#18181B",
+    "brandTertiary": "#FFF3E0",
+    "onBrandTertiary": "#E65100",
+    "success": "#2E7D32",
+    "onSuccess": "#FFFFFF",
+    "warning": "#F57F17",
+    "onWarning": "#18181B",
+    "error": "#D32F2F",
+    "onError": "#FFFFFF",
+    "info": "#18181B",
+    "onInfo": "#FFFFFF",
+    "border": "#E4E4E7",
+    "borderStrong": "#18181B",
+    "divider": "#E4E4E7"
+  },
+  "typography": {
+    "displayFontFamily": "Space Grotesk",
+    "textFontFamily": "Satoshi",
+    "scale": {
+      "sm": 12,
+      "base": 14,
+      "lg": 16,
+      "xl": 20,
+      "2xl": 24
+    }
+  },
+  "spacing": {
+    "rule": "Use rigid grids, exposed structure, and visible spacing systems. Generous internal padding for touch targets, but sharp mechanical layout.",
+    "xs": 4,
+    "sm": 8,
+    "md": 12,
+    "lg": 16,
+    "xl": 24,
+    "2xl": 32,
+    "3xl": 48
+  },
+  "radius_tokens": {
+    "sm": 0,
+    "md": 0,
+    "lg": 0,
+    "pill": 0
+  },
+  "shadow_tier": "0",
+  "navigation": "bottom_tabs",
+  "icon_set": "Phosphor",
+  "glassmorphism": {
+    "enabled": false,
+    "do's": [],
+    "dont's": [
+      "No glass effects anywhere. This is a Brutalist utility app. Use solid surfaceInverse or strong borders instead."
+    ]
+  },
+  "platform_libraries": {
+    "glass": {
+      "ios": "solid surfaceSecondary",
+      "android": "solid surfaceSecondary",
+      "low_end_android_fallback": "solid surfaceSecondary"
+    },
+    "image": "expo-image",
+    "blur": "expo-blur",
+    "bottom_sheet": "@gorhom/bottom-sheet",
+    "animation": "react-native-reanimated",
+    "gesture": "react-native-gesture-handler"
+  },
+  "screens": [
+    {
+      "name": "Auth (Login)",
+      "purpose": "Phone + PIN login with role-based routing.",
+      "states": {
+        "loading": "Spinner on surface",
+        "empty": "N/A",
+        "error": "Solid error banner at top"
+      },
+      "layout": "Huge 'Enter PIN' typography. Numpad features oversized touch targets with thick borders separating the keys. Bottom sticky 'Next' button."
+    },
+    {
+      "name": "Staff Tasks (Execution UI)",
+      "purpose": "Simplified, icon-driven checklist bound by location and time.",
+      "states": {
+        "loading": "Skeleton of task list",
+        "empty": "Illustration of 'All tasks complete' with positive message",
+        "error": "Geofence Locked banner"
+      },
+      "layout": "Sticky Geofence Banner (Red if locked, Green if unlocked) + EN/HI toggle in header. Content grouped by Time-blocks (Opening, Mid-shift, Closing) using bold 2pt border section headers. Task cards use 60pt+ height, absolute visual states (Padlock/Checkmark), and strong structural outlines. Bottom CTA for shift operations."
+    },
+    {
+      "name": "Task Camera UI",
+      "purpose": "Native camera only to capture task proof.",
+      "states": {
+        "loading": "Camera initializing",
+        "empty": "N/A",
+        "error": "Permission denied fallback"
+      },
+      "layout": "Full screen camera. Absolutely positioned overlay at bottom left showing Timestamp + User Name watermark with a solid semi-transparent surfaceInverse background. Huge circular capture button at bottom center."
+    },
+    {
+      "name": "Manager Dashboard",
+      "purpose": "Command center for real-time compliance and store tracking.",
+      "states": {
+        "loading": "Skeleton grids",
+        "empty": "No active stores",
+        "error": "Failed to fetch analytics"
+      },
+      "layout": "Top section features horizontal scroll of Store summary cards. Middle section has stacked progress bars (mono font metrics) for time-block completion rates. Bottom section is an Alert Center list view (missed deadlines) with warning/error highlights. Everything uses 1pt dividers and 2pt focus borders."
+    },
+    {
+      "name": "Task Creator",
+      "purpose": "Dynamic form to assign new tasks.",
+      "states": {
+        "loading": "Submitting task",
+        "empty": "N/A",
+        "error": "Validation errors on inputs"
+      },
+      "layout": "Single-column form. Labels above inputs. Thick borders around inputs. Checkboxes for 'Mandatory Photo' toggle. Bottom-sticky 'Create Task' CTA inside KeyboardAvoidingView."
+    },
+    {
+      "name": "Employee Ledger",
+      "purpose": "Tracking staff performance and photo compliance.",
+      "states": {
+        "loading": "Skeleton list",
+        "empty": "No employees assigned",
+        "error": "Network retry"
+      },
+      "layout": "List view. Each row features a staff avatar (initials), name, and a mono-spaced metric block (e.g., '85% Completion'). Clean dividers between rows. Tapping a row opens a bottom sheet with detailed timeline."
+    }
+  ],
+  "images": {
+    "store_indiranagar": {
+      "url": "https://images.unsplash.com/photo-1778996369609-d7d9e47af6b4?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2OTF8MHwxfHNlYXJjaHwyfHwlMjJtb2Rlcm4lMjBjYWZlJTIwZXh0ZXJpb3IlMjJ8ZW58MHx8fHwxNzgyNTA0Mjg4fDA&ixlib=rb-4.1.0&q=85",
+      "alt": "Indiranagar Store Exterior"
+    },
+    "store_jpnagar": {
+      "url": "https://images.unsplash.com/photo-1668765079998-b9d2b4c5d45c?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2OTF8MHwxfHNlYXJjaHwxfHwlMjJtb2Rlcm4lMjBjYWZlJTIwZXh0ZXJpb3IlMjJ8ZW58MHx8fHwxNzgyNTA0Mjg4fDA&ixlib=rb-4.1.0&q=85",
+      "alt": "JP Nagar Store Exterior"
+    },
+    "staff_empty_state": {
+      "url": "https://images.unsplash.com/photo-1586281380117-5a60ae2050cc?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2NzV8MHwxfHNlYXJjaHwxfHwlMjJjbGlwYm9hcmQlMjBjaGVja2xpc3QlMjBhYnN0cmFjdCUyMGNvbmNlcHQlMjJ8ZW58MHx8fHwxNzgyNTA0Mjg4fDA&ixlib=rb-4.1.0&q=85",
+      "alt": "Clipboard checklist abstract"
+    },
+    "manager_hero_bg": {
+      "url": "https://images.unsplash.com/photo-1577219491135-ce391730fb2c?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1NzZ8MHwxfHNlYXJjaHwyfHwlMjJwcm9mZXNzaW9uYWwlMjBjaGVmJTIwb3IlMjBjYWZlJTIwc3RhZmYlMjB3b3JraW5nJTIyfGVufDB8fHx8MTc4MjUwNDI4OHww&ixlib=rb-4.1.0&q=85",
+      "alt": "Chef preparing food"
+    }
+  },
+  "haptics": {
+    "button_press": "light",
+    "task_complete": "success",
+    "geofence_error": "error",
+    "tab_switch": "selection"
+  },
+  "instructions_to_main_agent": [
+    "Implement two distinct navigator flows (StaffStack vs ManagerStack) based on Role-Based Access Control (RBAC). Handle login via Phone+PIN.",
+    "Staff UI MUST use minimum 60pt touch targets for all interactive elements to support blue-collar workers.",
+    "Geofence banner must be implemented as a sticky top alert (using warning/error/success tokens) on the Staff Execution UI.",
+    "Time blocks (Opening/Mid/Closing) must visually group tasks using bold 2pt border section headers. Do not use soft shadows.",
+    "Camera UI must strictly restrict gallery access (use `ImagePicker.launchCameraAsync` with `allowsEditing: false`). Render the watermark natively over the image preview.",
+    "Use JetBrains Mono or Space Grotesk for all metrics, timers, and completion percentages in the Manager UI to lean into the Brutalist data-dense aesthetic.",
+    "Zero shadows allowed across the app. Rely entirely on 1pt dividers and 2pt strong borders for component depth and structure.",
+    "Apply `surfaceInverse` with white text for active states to ensure high contrast.",
+    "Images should be implemented with gradient scrims if text overlaps, but for store cards, use thick border wraps around the image."
+  ]
+}

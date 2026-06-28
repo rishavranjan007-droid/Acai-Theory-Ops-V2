@@ -1,0 +1,32 @@
+{
+  "summary": "v2.1 bug-fix iteration fully verified — 21/21 backend pytest pass (18 v2 regression + 3 new POST /api/stores) and all critical frontend flows green on mobile viewport 390x844. Backend: POST /api/stores with manager token returns 200, new store visible via GET /api/stores, and a 'Daily Operations' checklist is auto-created (verified via GET /api/manager/checklists?store_id={new_id}). Staff token correctly receives 403. Backend confirmed to NOT range-validate lat (lat=200 accepted) — matches review note. Frontend (Manager): login as +919999900001/1234, 'STORES' button (testID manage-stores-btn) on dashboard pushes /manage-stores; both seeded rows (store-row-store-indiranagar, store-row-store-jpnagar) render with lat/lng/radius; form validation works for empty name ('Name required'), out-of-range lat ('Latitude must be -90 to 90'), bad radius ('Radius must be 10-5000 meters'); successful create with Koramangala data shows 'STORE CREATED' and the new row appears at the top of EXISTING STORES list; store-use-gps button present; stores-back returns to manager dashboard. Frontend (Staff Profile): login as +919999900002/1111 → /select-store → Indiranagar → PROFILE tab — both new sections render: NOTIFICATIONS with FIRE TEST NOTIFICATION button (test-notification-btn) producing test-notification-msg 'Notifications only work on Expo Go mobile (Android/iOS), not web preview.', and CAMERA POLICY card with GALLERY LOCKED badge + explanatory text. Frontend (Camera): direct nav to /camera?taskId=foo&taskTitle=Test&requirePhoto=0 renders red gallery-locked-badge ('GALLERY LOCKED · LIVE ONLY') at top-right of the camera viewport, as expected. v2 regression intact — staff still routes through /select-store, manager dashboard still exposes 5 tabs and create-task with checklist. No deprecated expo packages detected; SafeAreaView used correctly with edges in /manage-stores.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": [
+      {"component": "expo-notifications (web)", "issue": "Pre-existing benign console warning '[expo-notifications] Listening to push token changes is not yet fully supported on web. Adding a listener will have no effect.' Notifications are mobile-only per PRD; web preview UX (test-notification-msg) handles this explicitly — no action needed."}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_qsr_v2.py",
+    "/app/backend/tests/test_stores_create.py",
+    "/app/test_reports/pytest/v2_regression.xml",
+    "/app/test_reports/pytest/stores_create.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "manage-stores.tsx: backend silently accepts out-of-range lat/lng (verified by test_post_stores_no_range_validation_backend). Frontend client-side guard catches it, but consider adding Pydantic Field constraints (ge=-90, le=90 / ge=-180, le=180) on server.py StoreCreate so curl/3rd-party callers cannot bypass.",
+    "manage-stores.tsx submit handler does no debounce on the submit button beyond busy flag; double-tap could create dup stores on a slow network — acceptable for v2.1 but worth a flag.",
+    "Auto-created 'Daily Operations' checklist on store create is a nice touch — make sure this is idempotent if the same name+store_id is re-posted (currently new doc id each call). Not a bug, just a future consideration."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_stores_create.py (NEW — 3 pytest cases for POST /api/stores)"
+  ],
+  "success_rate": {"backend": "100% (21/21)", "frontend": "100% (all targeted flows verified)"},
+  "seed_data_creation": "Backend tests created TEST_Koramangala_* and TEST_OOR_* stores via POST /api/stores; UI flow created TEST_UI_Kor_* store. Each new store also produced a 'Daily Operations' checklist row. All TEST_-prefixed and safe to ignore/purge.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Backend tests for stores live at /app/backend/tests/test_stores_create.py and load EXPO_PUBLIC_BACKEND_URL from frontend/.env. Re-run: `pytest /app/backend/tests/ -v`. For UI, mobile viewport 390x844, login via testIDs phone-input + pad-{digit} + login-submit-button; manager dashboard exposes manage-stores-btn; manage-stores screen exposes store-name/-address/-lat/-lng/-radius/-submit/-use-gps/stores-back and store-row-{id} for each existing row. Staff profile uses test-notification-btn + test-notification-msg. Camera badge testID is gallery-locked-badge; reachable directly via /camera?taskId=foo&taskTitle=Test&requirePhoto=0 on web (camera preview itself is unavailable on web, which is expected)."
+}

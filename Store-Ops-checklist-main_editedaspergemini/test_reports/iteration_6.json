@@ -1,0 +1,43 @@
+{
+  "summary": "QSR OpsTracker v4 backend verification: PASS — 37/37 pytest green in /app/backend/tests/test_qsr_v4.py covering all 5 modules + regressions. Module 1 (RBAC hardening): manager 403 on POST /stores and POST /stores/{id}/delete; owner 200 on POST /stores; owner delete with wrong PIN → 401, correct PIN → 200; GET /stores and /manager/dashboard correctly scoped to manager's store_ids; manager POST /manager/staff with out-of-scope store_ids → 403. Module 2 (Dynamic tasks): boolean & numeric task creation OK; boolean=false without reason → 400; boolean=false with reason → 200 AND task_failure alert appears in /manager/alerts; numeric without numeric_value → 400; cross-midnight 23:00→01:00 task created → 200. Module 3 (Blind audit): GET /manager/audit/checklist-tasks returns tasks; POST /manager/audit/submit persists audit; GET /manager/audits lists it; reconciliation conflict scenario verified — created a boolean task, staff completed OK, auditor marked FAIL, reconciliation row returned conflict=true. Module 4 (Alerts + CSV + escalation): manager ack on in-scope alert → 200 (acknowledged=true persisted); manager ack on out-of-scope alert (built fresh: temp store + temp staff + boolean=No completion) → 403; GET /manager/analytics/export returns Content-Type: text/csv with Content-Disposition: attachment, valid CSV header row; every alert document carries escalated field — background scanner code path is clean (no errors in backend logs). Module 5 (Training): owner POST /training (pdf, base64) → 200; GET /training list strips file_base64; GET /training/{id} includes file_base64; staff POST /training → 403; owner DELETE → 200 and subsequent GET → 404. Regression: all 4 logins, staff shift lifecycle, GET /staff/tasks returns task_type field, legacy photo completion, owner dashboard returns all stores, manager PATCH in-scope/out-of-scope and owner PATCH on stores all green.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "DELETE /api/training/{tid}", "issue": "require_role allows both owner AND manager to delete training (server.py:1378). Spec test only required owner→200, so this is not a violation, but the spec text 'Owner/Manager upload' is symmetric and current code matches. Flag only if owner-only deletion is desired."},
+      {"endpoint": "POST /api/manager/audit/submit", "issue": "No HHMM/date sanity on audits and no per-task validation that task_id actually belongs to the checklist; an auditor can submit items referencing unrelated task_ids and reconciliation will silently include them. Low-impact."},
+      {"endpoint": "GET /api/manager/alerts (manager)", "issue": "$or filter relies on `target_role: null` matching pre-migration alerts but seed_data backfill at line 313 only sets acknowledged/escalated, not target_role. Old alerts without target_role still surface (intended). Documenting since it's subtle."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_qsr_v4.py",
+    "/app/test_reports/pytest/v4_results.xml"
+  ],
+  "action_items": [
+    "No backend fixes required for v4 — all 5 modules + regressions are spec-compliant.",
+    "(Optional) Decide whether DELETE /api/training/{id} should be owner-only (currently allows manager); spec text is symmetric with POST so either policy is defensible. If owner-only, change require_role at server.py:1378.",
+    "(Optional) Add HHMM_RE check inside PATCH /manager/tasks for end_time even when only start_time is supplied (and vice versa) — currently only validates whichever fields are present; equal-times check requires both. Edge case only."
+  ],
+  "critical_code_review_comments": [
+    "server.py background tasks (alerts_scanner line 426, overdue_detector line 448) are wrapped in try/except with 60s asyncio.sleep — no crashes detected in backend logs across full pytest run; escalation path writes target_role='owner' atomically. Looks production-safe.",
+    "Module 2 boolean alert (line 799) correctly skips is_test=True submissions — test verified: only the real (is_test=False) boolean=No completion produced a task_failure alert.",
+    "Reconciliation conflict logic (line 1317-1324) is symmetric and handles both directions (staff_ok+audit_fail, staff_fail+audit_ok) plus the missing-staff case. Validated end-to-end via TestModule3_Audit::test_reconciliation_conflict.",
+    "CSV export streams via io.StringIO + Response with explicit Content-Type and Content-Disposition — correct for browser download. Newlines in boolean_reason are sanitized (line 1104).",
+    "Training collection: list endpoint correctly projects out file_base64 (line 1342) but single GET intentionally includes it (line 1348). Good shape — keeps list responses light.",
+    "Minor: cleanup of `store_ids` on store delete (line 589) is global via $pull — correct, but combined with no cascade on completions/alerts/audits, deleted-store stale data lingers in those collections. Low priority since IDs are UUID-stable."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_qsr_v4.py (NEW — 37 tests across 7 classes)"
+  ],
+  "success_rate": {"backend": "100% (37/37)", "frontend": "not tested this round (per request)"},
+  "seed_data_creation": "test_qsr_v4.py creates and cleans up: ~5 disposable stores (TEST_v4_* / TEST_owner_ok_store / TEST_v4_oob_alert_store) all deleted via POST /stores/{id}/delete; 1 disposable training doc (also deleted); 1 temp staff with randomized phone (no DELETE endpoint, harmless). It also creates ~6 TEST_v4_* tasks (boolean / numeric / cross-midnight / recon / photo legacy / oob bool) that persist — same pattern as test_qsr_v3.py. No production data touched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Re-run: `EXPO_BACKEND_URL=https://staff-execution-app.preview.emergentagent.com pytest /app/backend/tests/test_qsr_v4.py -v --junitxml=/app/test_reports/pytest/v4_results.xml`. Reconciliation conflict test depends on running before midnight IST since both staff completion and audit submission must share the same `date` partition (today). If you observe a flake here, just rerun in the same day. The oob-403 alert test creates a unique phone per run via timestamp, so reruns won't 409. Frontend testing for v4 modules (training tab, audit tab, alerts ack UI, dynamic task input UI on staff side) is queued but explicitly skipped in this round per main-agent request.",
+  "rca_of_issue": "n/a — no bugs found"
+}

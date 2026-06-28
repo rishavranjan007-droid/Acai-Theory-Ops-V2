@@ -1,0 +1,29 @@
+{
+  "summary": "v3 seed-migration bug-fix retest: PASS. Re-ran /app/backend/tests/test_qsr_v3.py → 16/16 PASSED in 3.28s (100%). The two previously-failing cases (TestAuth.test_staff1_login_has_designation, TestAuth.test_manager_login) now both pass. Regression smoke via curl on POST /api/auth/login for all 4 seeded accounts confirms: owner +919999900000/9999 → role=owner, name='Açaí Owner', store_ids=[]; manager +919999900001/1234 → role=manager, name='Rajesh Manager', store_ids=['store-indiranagar','store-jpnagar']; staff1 +919999900002/1111 → role=staff, name='Arun Partner', designation='Store Partner', store_ids=['store-indiranagar','store-jpnagar']; staff2 +919999900003/2222 → role=staff, name='Priya Manager', designation='Store Manager', store_ids=['store-jpnagar']. All values exactly match /app/memory/test_credentials.md. The three idempotent db.users.update_one $set calls at server.py:216-231 correctly backfill legacy v2 docs on every startup, OUTSIDE the `count_documents==0` gate as instructed. Frontend was not retested (scope: backend only; was 100% green last iteration).",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_qsr_v3.py",
+    "/app/test_reports/pytest/v3_results.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "Fix verified: server.py:216-231 — three idempotent $set update_one calls keyed on phone (+919999900001/2/3) now run on every startup outside the staff-count gate. This is the correct shape; consider applying the same pattern to the owner doc (currently still gated by `find_one is None` at line 235) for full self-healing seed.",
+    "Cosmetic: the v3 seed gate `count_documents({'role':'staff'}) == 0` at line 250 is now effectively dead-code for the canonical 3 users (they're upserted above) but still creates store docs / checklists / tasks. Could rename the gate to something clearer like 'initial bootstrap' or split user-seed from store-seed for readability."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100% (16/16)", "frontend": "not retested (backend-only scope)"},
+  "seed_data_creation": "Tests created and cleaned up TEST_v3_task, TEST_v3_cross_midnight, TEST_v3_DELETE_ME store, TEST_v3_staff*, TEST_v3_mgr* during run (handled by test_qsr_v3.py fixtures). No residual seed data created by this retest.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Backend v3 suite is now 16/16 green. Re-run: `pytest /app/backend/tests/test_qsr_v3.py -v --junitxml=/app/test_reports/pytest/v3_results.xml`. EXPO_PUBLIC_BACKEND_URL=https://staff-execution-app.preview.emergentagent.com. Note for any future curl regression: /api/auth/login returns a FLAT response shape (access_token, role, name, phone, user_id, store_ids, designation at top level) — there is no nested 'user' object. v2/stores_create test suites under /app/backend/tests/ use outdated v2 field names and are NOT maintained — ignore them.",
+  "rca_of_issue": "Previous iteration's 2 failing cases were rooted in seed_data() gating the v3 user-seed block behind `count_documents({role:'staff'}) == 0`, so legacy v2 staff docs never received the new `designation` field or refreshed manager store_ids. Fix (verified present and effective at server.py:216-231): three idempotent `db.users.update_one({phone:...}, {$set:{...}})` calls execute on every startup regardless of existing docs, backfilling name, designation, and store_ids for the 3 canonical non-owner users. Retest confirms: pytest 16/16 + manual curl on all 4 credentials returns exact spec values."
+}

@@ -1,0 +1,35 @@
+{
+  "summary": "V2 QSR OpsTracker fully tested end-to-end. Backend: 18/18 pytest cases pass — multi-store login (staff1=2 stores, staff2=1 store), /staff/my-stores, shift start/end/current, 409 'No active shift' guard, 403 for unauthorized store, tasks include in_window+overdue booleans, checklists list/filter/create, cross-midnight task creation (start=23,end=1) with title_local omitted, equal-hour 422 rejection, and analytics views (store/checklist/employee) with correct row schema and start>end 422 validation. Frontend (mobile viewport 390x844): staff1 sign-in → /select-store shows BOTH stores (testIDs present), tapping store-pick-store-indiranagar starts shift, lands on /(staff) with 'SHIFT ACTIVE' pill + end-shift-btn; end-shift returns to /select-store. Staff2 picker shows only JP Nagar. Manager sign-in lands on /(manager) with 5 tabs (DASH/ANALYTICS/CREATE/ALERTS/STAFF). Analytics screen exposes all expected testIDs (analytics-start/end, preset-1d/7d/30d, analytics-apply, view-store/checklist/employee) and renders row cards after Apply. CREATE tab shows STORE + CHECKLIST radios with expected testIDs; submitting title_en only with hours 23→1 creates the task — backend confirms title_local=None, start=23, end=1. No deprecated expo packages detected. Only minor non-blocking console warnings (expo-notifications web stub, pointerEvents deprecation from RN).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "(staff)/index", "issues": ["END SHIFT floating button overlaps the last list row (see 03_staff_tasks.png) — consider adding bottom padding equal to the button height + safe-area inset."]}
+    ],
+    "react_native_issues": [
+      {"component": "expo-notifications (web)", "issue": "Console warning '[expo-notifications] Listening to push token changes is not yet fully supported on web.' Expected on web preview; notifications are mobile-only per PRD. No action needed unless web target is required."},
+      {"component": "props.pointerEvents", "issue": "React Native web warning: 'props.pointerEvents is deprecated. Use style.pointerEvents.' Likely emitted from a third-party RN component or theme — non-blocking. Reference: console log."}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_qsr_v2.py",
+    "/app/test_reports/pytest/v2_results.xml"
+  ],
+  "action_items": [
+    "Optional polish: add paddingBottom to the staff tasks ScrollView so the floating END SHIFT button does not obscure the last task row.",
+    "Optional: investigate source of 'props.pointerEvents is deprecated' warning (probably an icon/Pressable usage) — purely a console-noise cleanup."
+  ],
+  "critical_code_review_comments": [
+    "server.py has grown to ~750 lines — fine for v2, but consider splitting into routers/{auth,staff,manager,analytics}.py once it crosses ~900.",
+    "Analytics _daterange_query uses '$lte: end_date + \"T99\"' — works because 'T99' sorts after any valid ISO time, but slightly hacky; prefer end_date + 'T23:59:59.999999' or computing next-day exclusive.",
+    "users.create_index('phone', unique=True) is only called on fresh seed; safe to make idempotent (create_index is no-op if exists) — move outside the if-block to guarantee uniqueness on already-seeded dbs.",
+    "tasks list_all_tasks returns raw dicts (with checklist_id) but no response_model; consider declaring response_model=List[TaskTemplate] for schema consistency."
+  ],
+  "updated_files": ["/app/backend/tests/test_qsr_v2.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Test created one extra checklist 'TEST_Weekly_*' and one task 'TEST_UI_CrossMidnight_Lock' + 'TEST_CM_Lock_door' in store-indiranagar (auto-seeded TEST_ prefix). Safe to ignore or purge.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run pytest at /app/backend/tests/test_qsr_v2.py (loads frontend/.env for EXPO_PUBLIC_BACKEND_URL). For frontend, use mobile viewport 390x844. All needed testIDs are wired. Cross-midnight UI tip shows '23 → 1 wraps past midnight'. Staff shift state is server-side — calling /api/staff/shifts/end resets cleanly between runs (covered by tests)."
+}

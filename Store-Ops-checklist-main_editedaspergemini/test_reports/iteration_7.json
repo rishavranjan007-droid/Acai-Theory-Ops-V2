@@ -1,0 +1,59 @@
+{
+  "summary": "QSR OpsTracker v5 backend testing — all 30 pytest cases PASS (100% success rate). Verified new v5 endpoints: Owner super-user expansion (POST/GET /api/owner/owners with role/duplicate/validation rules), Custom Audit Checklists CRUD (/api/audit-checklists*) with owner-global + manager-scoped guardrails, Audit submission + listing (/api/audit-checklists/submit, /api/audit-submissions) with cross-store isolation, and the combined audits feed (/api/audits/all) with kind=reconciliation|standalone sorting & manager scoping. Light v4 regression (training, manager alerts, owner managers, analytics CSV export, store-create owner-only, staff shift-then-tasks flow) also passes. Backend logs show alerts_scanner + overdue_detector started in lifespan with no exception traces. No production schema changes made.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {
+        "endpoint": "POST /api/owner/owners",
+        "issue": "No public route to delete owner accounts — repeated test runs accumulate TEST_subowner-* rows in users collection. Not blocking, but consider a cleanup endpoint or seeded teardown."
+      },
+      {
+        "endpoint": "POST /api/audit-checklists",
+        "issue": "When a manager creates a checklist scoped to BOTH an in-scope and an out-of-scope store, server returns 403 (set.issubset check is strict — correct). However, the error message 'Stores not in your scope' could echo the offending store id(s) for better DX. Cosmetic only."
+      },
+      {
+        "endpoint": "POST /api/audit-checklists/submit",
+        "issue": "Endpoint accepts an empty responses array without validation against the template's items. Not a bug per spec, but consider warning when required items are missing (only relevant if FE relies on backend validation)."
+      },
+      {
+        "endpoint": "GET /api/audit-checklists",
+        "issue": "When `store_id` query param is supplied AND manager is in scope, the constructed Mongo query becomes nested {$and:[{$or:[...]},{$or:[...]}]} which works but is slightly inefficient. Functional, not blocking."
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_qsr_v5.py",
+    "/app/test_reports/pytest/v5_results.xml"
+  ],
+  "action_items": [
+    "(Optional) Add a manager-friendly error string that names the offending store_id in POST /api/audit-checklists 403.",
+    "(Optional) Provide an OWNER-only DELETE /api/owner/owners/{id} to clean up sub-owners created during testing.",
+    "(Optional) On POST /api/audit-checklists/submit, verify that all `required:true` items in the template have a response — currently no server-side check."
+  ],
+  "critical_code_review_comments": [
+    "server.py is 1629 lines — approaching the >700-line threshold by a large factor. Split into routers/modules (auth, owner, manager, audits, audit_checklists, training, staff, scanners) before next feature drop.",
+    "All v5 endpoints correctly exclude MongoDB _id via projections / pop('_id', None) — good.",
+    "PIN hashes are never returned (verified in /owner/owners list + create response).",
+    "Role-scoping on /audit-checklists, /audit-checklists/submit, /audit-submissions, /audits/all all use require_role('owner','manager') + manager store_ids set-membership — consistent and correct.",
+    "Combined feed sort uses lexicographic comparison on ISO created_at strings — works because timestamps are timezone-suffixed identically, but explicit datetime parsing would be safer if mixed formats ever appear."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_qsr_v5.py (new file — 30 test cases)",
+    "/app/test_reports/pytest/v5_results.xml (junit output)"
+  ],
+  "success_rate": {
+    "backend": "100% (30/30 v5 + v4-regression cases)",
+    "frontend": "not tested (request was backend-only)"
+  },
+  "seed_data_creation": "Created (and best-effort cleaned up at suite end): 4 audit-checklist templates prefixed TEST_v5_*, 1 audit submission against the global template, and one sub-owner user record (TEST_subowner-*) — sub-owner rows are NOT cleaned up (no delete endpoint exists).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "All v5 endpoints are green. Sub-owner accounts created by test_qsr_v5.py accumulate in users collection across runs — main agent may want a cleanup script. Next round: when frontend testing is requested, target the new Audit hub modes (SPOT/CUSTOM/HISTORY), Manage Managers → 'create sub-owner' modal, and offline-tick + AsyncStorage replay on the staff Task screen. testIDs to look for: audit-mode-spot, audit-mode-custom, audit-mode-history, manage-managers-create-owner, staff-task-tick-{taskId}, sync-pending-badge.",
+  "rca_of_issue": "N/A — no failures."
+}
